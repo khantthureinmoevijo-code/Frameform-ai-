@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="my">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One-click Avatar Video</title>
+<style>
+:root{--bg:#f3f5f9;--fg:#16202e;--mut:#5b6879;--card:#fff;--line:#d5dbe5;--acc:#2455d6;--err:#b3261e}
+@media (prefers-color-scheme:dark){:root{--bg:#10151d;--fg:#e8edf5;--mut:#98a4b5;--card:#182030;--line:#2b3649;--acc:#6f95ff;--err:#ff8a80}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.7 "Noto Sans Myanmar","Padauk",system-ui,sans-serif}
+main{max-width:640px;margin:0 auto;padding:32px 20px 64px}
+h1{font-size:1.6rem;line-height:1.4;margin:0 0 4px}
+p.sub{color:var(--mut);margin:0 0 24px}
+.panel{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:20px}
+label{display:block;font-weight:600;margin:14px 0 6px}
+label:first-child{margin-top:0}
+textarea,select,input[type=number]{width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.chk{display:flex;gap:8px;align-items:center;margin-top:14px;font-weight:400}
+button{margin-top:18px;width:100%;padding:12px;border:0;border-radius:6px;background:var(--acc);color:#fff;font:inherit;font-weight:700;cursor:pointer}
+button:disabled{opacity:.55;cursor:wait}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+#out{margin-top:20px}
+#status{color:var(--mut)} #status.err{color:var(--err)}
+video{width:100%;max-height:70vh;border-radius:8px;background:#000;margin-top:12px}
+pre{white-space:pre-wrap;font:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:12px}
+a.dl{display:inline-block;margin-top:10px;color:var(--acc);font-weight:600}
+</style>
+</head>
+<body>
+<main>
+  <h1>စကားပြော Avatar ဗီဒီယို</h1>
+  <p class="sub">ခေါင်းစဉ်ရိုက်ပြီး ခလုတ်တစ်ချက်နှိပ်ရင် ဗီဒီယို ထွက်လာမယ်။</p>
+  <div class="panel">
+    <label for="topic">ဗီဒီယို ခေါင်းစဉ် / idea</label>
+    <textarea id="topic" rows="3" placeholder="ဥပမာ - ကျန်းမာရေးအတွက် နံနက်ခင်း အကျင့်ကောင်း ၅ ခု"></textarea>
+    <div class="row">
+      <div><label for="orient">အချိုးအစား</label>
+        <select id="orient"><option value="vertical">ဒေါင်လိုက် 9:16 (Reels, TikTok)</option><option value="horizontal">အလျားလိုက် 16:9 (YouTube)</option></select></div>
+      <div><label for="secs">အရှည် (စက္ကန့်)</label><input id="secs" type="number" min="15" max="120" value="45"></div>
+    </div>
+    <label class="chk"><input id="subs" type="checkbox" checked> မြန်မာစာတန်းထိုး ထည့်မယ်</label>
+    <label for="code">Access code</label>
+    <input id="code" type="password" autocomplete="off" placeholder="ပိုင်ရှင်ပေးထားတဲ့ code" style="width:100%;padding:10px;border:1px solid var(--line);border-radius:6px;background:var(--bg);color:var(--fg);font:inherit">
+    <button id="go">ဗီဒီယို ဖန်တီးမယ်</button>
+  </div>
+  <div id="out" hidden>
+    <p id="status" role="status"></p>
+    <div id="result" hidden>
+      <video id="vid" controls playsinline></video>
+      <a class="dl" id="dl" href="#">ဗီဒီယို ဒေါင်းလုဒ်လုပ်မယ်</a>
+      <label>Script</label><pre id="script"></pre>
+    </div>
+  </div>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const LABEL = {queued:"တန်းစီနေပါတယ်...",writing:"Script ရေးနေပါတယ်...",rendering:"Avatar ဗီဒီယို ဖန်တီးနေပါတယ် (မိနစ်အနည်းငယ် ကြာနိုင်ပါတယ်)...",subtitles:"စာတန်းထည့်နေပါတယ်..."};
+$("go").onclick = async () => {
+  const topic = $("topic").value.trim();
+  if (!topic) { $("topic").focus(); return; }
+  $("go").disabled = true; $("out").hidden = false; $("result").hidden = true;
+  $("status").className = ""; $("status").textContent = LABEL.queued;
+  try {
+    const r = await fetch("/api/generate", {method:"POST", headers:{"Content-Type":"application/json","X-Access-Code":$("code").value},
+      body: JSON.stringify({topic, seconds:+$("secs").value, orientation:$("orient").value, subtitles:$("subs").checked})});
+    if (!r.ok) { const e = await r.json().catch(() => ({})); throw new Error(e.detail || "Request failed"); }
+    const {job_id} = await r.json();
+    while (true) {
+      await new Promise(s => setTimeout(s, 3000));
+      const j = await (await fetch("/api/jobs/" + job_id)).json();
+      if (j.status === "error") throw new Error(j.error);
+      if (j.status === "done") {
+        $("status").textContent = "ပြီးပါပြီ။";
+        $("vid").src = "/api/video/" + job_id; $("dl").href = "/api/video/" + job_id;
+        $("script").textContent = j.script || ""; $("result").hidden = false; break;
+      }
+      $("status").textContent = LABEL[j.status] || j.status;
+    }
+  } catch (e) { $("status").className = "err"; $("status").textContent = "မအောင်မြင်ပါ - " + e.message; }
+  $("go").disabled = false;
+};
+</script>
+</body>
+</html>
