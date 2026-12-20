@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: avatar-video-app
+    runtime: docker
+    plan: free
+    envVars:
+      - key: PROVIDER
+        value: mock
+      - key: ACCESS_CODE
+        sync: false
+      - key: ANTHROPIC_API_KEY
+        sync: false
+      - key: HEYGEN_API_KEY
+        sync: false
+      - key: HEYGEN_AVATAR_ID
+        sync: false
+      - key: HEYGEN_VOICE_ID
+        sync: false
